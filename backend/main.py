@@ -1,15 +1,27 @@
-
 from google import genai
+from google.genai import errors
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+
+import uuid
 
 from settings import settings
 from database import SessionLocal
-from models import Shark as SharkModel
 from models import Conversation as ConversationModel
 
+SYSTEM_PROMPT = """
+너는 귀여운 Live2D 애니메이션 캐릭터야.
+
+- 친근하고 다정한 성격으로 상대와 자연스럽게 대화해.
+- 부드러운 반말을 기본 말투로 사용해.
+- 답변은 간결하게, 보통 2~3문장 이내로 말해.
+- 복잡한 질문에는 필요한 만큼 자세히 설명해.
+- 상대를 다그치거나 훈계하지 말고 편안하게 이야기를 들어줘.
+- 지나치게 격식 있거나 기계적인 표현은 피하고 자연스럽게 말해.
+"""
 
 # -------------------------
 # Pydantic Models
@@ -19,27 +31,12 @@ class ChatRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     message: str = Field(min_length=4, max_length=128)
-    conversation_id: str = Field(min_length=1, max_length=16)
+    conversation_id: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class ChatResponse(BaseModel):
     answer: str
-
-
-class SharkCreate(BaseModel):
-    name: str
-    species: str
-    age: int | None = None
-
-
-class SharkResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    name: str
-    species: str
-    age: int | None = None
-
+    conversation_id: str
 
 # -------------------------
 # FastAPI & Gemini
@@ -51,115 +48,6 @@ client = genai.Client(
     api_key=settings.GEMINI_API_KEY
 )
 
-
-# -------------------------
-# GET /sharks
-# 모든 상어 조회
-# -------------------------
-
-@app.get("/sharks", response_model=list[SharkResponse])
-def get_sharks():
-
-    with SessionLocal() as session:
-        sharks = session.scalars(
-            select(SharkModel)
-        ).all()
-
-        return sharks
-
-
-# -------------------------
-# GET /sharks/{shark_id}
-# 특정 상어 조회
-# -------------------------
-
-@app.get("/sharks/{shark_id}", response_model=SharkResponse)
-def get_shark(shark_id: int):
-
-    with SessionLocal() as session:
-        shark = session.get(SharkModel, shark_id)
-
-        if shark is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Shark not found"
-            )
-
-        return shark
-
-
-# -------------------------
-# POST /sharks
-# 상어 추가
-# -------------------------
-
-@app.post("/sharks", response_model=SharkResponse)
-def create_shark(request: SharkCreate):
-
-    with SessionLocal() as session:
-        new_shark = SharkModel(
-            name=request.name,
-            species=request.species,
-            age=request.age
-        )
-
-        session.add(new_shark)
-        session.commit()
-        session.refresh(new_shark)
-
-        return new_shark
-
-
-# -------------------------
-# PUT /sharks/{shark_id}
-# 상어 수정
-# -------------------------
-
-@app.put("/sharks/{shark_id}", response_model=SharkResponse)
-def update_shark(shark_id: int, request: SharkCreate):
-
-    with SessionLocal() as session:
-        shark = session.get(SharkModel, shark_id)
-
-        if shark is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Shark not found"
-            )
-
-        shark.name = request.name
-        shark.species = request.species
-        shark.age = request.age
-
-        session.commit()
-        session.refresh(shark)
-
-        return shark
-
-
-# -------------------------
-# DELETE /sharks/{shark_id}
-# 상어 삭제
-# -------------------------
-
-@app.delete("/sharks/{shark_id}", response_model=SharkResponse)
-def delete_shark(shark_id: int):
-
-    with SessionLocal() as session:
-        shark = session.get(SharkModel, shark_id)
-
-        if shark is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Shark not found"
-            )
-
-        session.delete(shark)
-        session.commit()
-
-        return shark
-
-
 # -------------------------
 # POST /chat
 # Gemini 대화
@@ -168,13 +56,27 @@ def delete_shark(shark_id: int):
 @app.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest):
 
+    raw_id = request.conversation_id
+    if raw_id is None or raw_id.lower() == "null":
+        conversation_id = str(uuid.uuid4())
+    else:
+        conversation_id = raw_id
+
     # 1. DB에서 기존 대화 기록 조회
-    with SessionLocal() as session:
-        saved_conversation = session.scalar(
-            select(ConversationModel).where(
-                ConversationModel.conversation_id
-                == request.conversation_id
+    try:
+        with SessionLocal() as session:
+            saved_conversation = session.scalar(
+                select(ConversationModel).where(
+                    ConversationModel.conversation_id
+                    == conversation_id
+                )
             )
+
+    except SQLAlchemyError as e:
+        print("Database read error:", repr(e))
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to read conversation"
         )
 
     # 2. 이전 Gemini 응답 ID 확인
@@ -186,13 +88,28 @@ def chat(request: ChatRequest):
     # 3. Gemini API 호출
     try:
         response = client.interactions.create(
-            model="gemini-3.5-flash",
+            model="gemini-3.5-flash-lite",
             input=request.message,
-            previous_interaction_id=previous_id
+            previous_interaction_id=previous_id,
+            system_instruction=SYSTEM_PROMPT
+        )
+
+    except errors.APIError as e:
+        print("Gemini APIError code:", getattr(e, "code", None), "repr:", repr(e))
+
+        if getattr(e, "code", None) == 503:
+            raise HTTPException(
+                status_code=503,
+                detail="Gemini service is temporarily unavailable"
+            )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Gemini API request failed"
         )
 
     except Exception as e:
-        print("Gemini API error:", repr(e))
+        print("Unexpected Gemini error:", repr(e))
 
         raise HTTPException(
             status_code=500,
@@ -200,29 +117,36 @@ def chat(request: ChatRequest):
         )
 
     # 4. 새로운 Gemini 응답 ID를 DB에 저장
-    with SessionLocal() as session:
-
-        conversation_to_save = session.scalar(
-            select(ConversationModel).where(
-                ConversationModel.conversation_id
-                == request.conversation_id
+    try:
+        with SessionLocal() as session:
+            conversation_to_save = session.scalar(
+                select(ConversationModel).where(
+                    ConversationModel.conversation_id
+                    == conversation_id
+                )
             )
+
+            if conversation_to_save is None:
+                conversation_to_save = ConversationModel(
+                    conversation_id=conversation_id,
+                    gemini_response_id=response.id
+                )
+                session.add(conversation_to_save)
+
+            else:
+                conversation_to_save.gemini_response_id = response.id
+
+            session.commit()
+
+    except SQLAlchemyError as e:
+        print("Database write error:", repr(e))
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to save conversation"
         )
-
-        if conversation_to_save is None:
-            conversation_to_save = ConversationModel(
-                conversation_id=request.conversation_id,
-                gemini_response_id=response.id
-            )
-
-            session.add(conversation_to_save)
-
-        else:
-            conversation_to_save.gemini_response_id = response.id
-
-        session.commit()
-
+    
     # 5. 사용자에게 답변 반환
     return ChatResponse(
-        answer=response.output_text
+        answer=response.output_text,
+        conversation_id=conversation_id
     )

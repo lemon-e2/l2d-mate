@@ -3,16 +3,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
 
-class Shark(Base):
-    __tablename__ = "api_sharks"
-
-    id: Mapped[int] = mapped_column(
-        BigInteger, primary_key=True
-    )
-    name: Mapped[str] = mapped_column(String(100))
-    species: Mapped[str] = mapped_column(String(100))
-    age: Mapped[int | None] = mapped_column(Integer, nullable=True)
-
 class Conversation(Base):
     __tablename__ = "chat_conversations"
 
