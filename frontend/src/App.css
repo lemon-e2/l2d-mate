@@ -4,14 +4,13 @@ margin: 요소 바깥쪽의 간격 */
 
 .chat-container {
   width: 100%;
-  height: 100vh;
+  height: 100vh; /* 높이를 화면 전체 100% 크기로 고정 */
 
   display: flex;
   flex-direction: column;
-  /* 기본값 */
-  justify-content: flex-start;
-  align-items: stretch;
-  /* 기본값 */
+  
+  justify-content: flex-start; /* 기본값 */
+  align-items: stretch; /* 기본값 */
 }
 
 .chat-header {
@@ -21,48 +20,56 @@ margin: 요소 바깥쪽의 간격 */
 .character-area {
   background-color: #e8f5e9;
   padding: 30px;
-  height: 300px;
-  /* 기본 높이를 300픽셀로 고정 */
+  height: 300px; /* 기본 높이를 300픽셀로 고정 */
 }
 
 .chat-messages {
   background-color: #fff3e0;
-  /* 부모 컨테이너에서 다른 요소들이 차지하고 남은 공간을 이 영역이 채우도록 하는 속성 */
-  flex: 1;
-  /* 정해진 영역을 넘는 내용은 스크롤로 보여줌 */
-  overflow-y: auto;
+  flex: 1; /* 부모 컨테이너에서 다른 요소들이 차지하고 남은 공간을 이 영역이 채우도록 하는 속성 */
+  overflow-y: auto; /* 정해진 영역을 넘는 내용은 스크롤로 보여줌 */
   min-height: 0;
 
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 20px;
-
 }
 
 .message {
-  padding: 2px;
+  padding: 3px;
   margin-bottom: 10px;
   background-color: white;
-  border-radius: 16px;
+  border-radius: 12px;
 
   width: fit-content;
   max-width: 70%;
 
-  /* 부모의 Flexbox 배치 방향과 별개로 특정 자식 하나의 정렬 위치를 지정 */
-  align-self: flex-start;
+  align-self: flex-start; /* 부모의 Flexbox 배치 방향과 별개로 특정 자식 하나의 정렬 위치를 지정 */
 }
 
 .user-message {
   background-color: #d9efff;
-  /* 왼쪽 여백을 자동으로 늘려서 요소를 오른쪽으로 밀어내는 역할 */
-  margin-left: auto;
-  /* 내용물 크기에 맞춰 너비를 정함 */
-  width: fit-content;
+  margin-left: auto; /* 왼쪽 여백을 자동으로 늘려서 요소를 오른쪽으로 밀어내는 역할 */
+  width: fit-content; /* 내용물 크기에 맞춰 너비를 정함 */
 }
 
 .chat-input-area {
   background-color: #fce4ec;
-  /* 공간이 부족해도 이 영역의 크기를 유지 */
-  flex-shrink: 0;
+  flex-shrink: 0; /* 공간이 부족해도 이 영역의 크기를 유지 */
+  display: flex; /* display: flex의 기본 방향이 row */
+  gap: 10px;
+}
+
+/* chat-input-area 안에 있는 모든 input에 대해서 설정 */
+.chat-input-area input {
+  padding: 12px;
+  box-sizing: border-box; /* padding을 포함해서 전체 너비를 계산 */
+  flex: 1;
+}
+
+.chat-input-area button {
+  padding: 12px 20px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
 }
