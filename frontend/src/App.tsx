@@ -4,13 +4,18 @@ import { useState, useRef, useEffect } from 'react'
 function App() {
   const [message, setMessage] = useState('')
   const [messages, setMessages] = useState<
-    { role: 'user' | 'assistant'; text: string }[]>([])  
-    // messages 배열에 role과 text를 가진 객체들이 들어감
+    { role: 'user' | 'assistant'; text: string }[]>([])
+  // messages 배열에 role과 text를 가진 객체들이 들어감
 
-  const [conversationId, setConversationId] = useState<string | null>(null)
-  
+  const [conversationId, setConversationId] = useState<string | null>(
+    localStorage.getItem('conversationId')
+  )
+
   const chatMessagesRef = useRef<HTMLElement | null>(null)
 
+  const [isLoading, setIsLoading] = useState(false)
+
+  // messages가 바뀔때마다 컨텐츠 최대 높이만큼 스크롤
   useEffect(() => {
     chatMessagesRef.current?.scrollTo({
       top: chatMessagesRef.current.scrollHeight,
@@ -39,13 +44,17 @@ function App() {
 
         {/* user 채팅인지 assistant 채팅인지에 따라 구별하여 출력 */}
         {messages.map((msg, index) => (
-          <div
-            className={`message ${msg.role === 'user' ? 'user-message' : ''}`} /* msg.role === 'user'가 참이면 user-message를 적용 */
-            key={index}
-          >
-            {msg.text}
-          </div>
+        <div
+          className={`message ${msg.role === 'user' ? 'user-message' : ''}`} /* msg.role === 'user'가 참이면 user-message를 적용 */
+          key={index}
+        >
+          {msg.text}
+        </div>
         ))}
+
+        {isLoading && (
+          <div>답변 작성 중...</div>
+        )}
       </section>
 
       <footer className="chat-input-area">
@@ -62,35 +71,59 @@ function App() {
 
               setMessages([
                 ...messages,
-                {role: 'user', text: currentMessage}
+                { role: 'user', text: currentMessage }
               ])
 
               setMessage('')
 
               // fastapi에 요청을 보냄
-              const response = await fetch('http://localhost:8000/chat', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                  message: currentMessage,
-                  conversation_id: conversationId
+              setIsLoading(true)
+
+              try {
+                const response = await fetch('http://localhost:8000/chat', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json'
+                  },
+                  body: JSON.stringify({
+                    message: currentMessage,
+                    conversation_id: conversationId
+                  })
                 })
-              })
-              
-              // fastapi가 보내준 응답을 받음
-              const data = await response.json()
-              console.log(data)
 
-              setConversationId(data.conversation_id)
+                // fastapi가 보내준 응답을 받음
+                if (!response.ok) {
+                  throw new Error('서버 응답 오류')
+                }
+                const data = await response.json()
+                console.log(data)
 
-              setMessages(prevMessages => [
-                ...prevMessages,
-                {role: 'assistant', text: data.answer}
-              ])
+                setConversationId(data.conversation_id)
+                // React의 상태 업데이트는 다음 렌더링에 반영되기 때문에, 바로 다음 줄에서 conversationId를 읽으면 이전 값일 수 있음
+                localStorage.setItem('conversationId', data.conversation_id)
+
+                setMessages(prevMessages => [
+                  ...prevMessages,
+                  { role: 'assistant', text: data.answer }
+                ])
+
+              } catch (error) {
+                console.error(error)
+
+                setMessages(prevMessages => [
+                  ...prevMessages,
+                  {
+                    role: 'assistant',
+                    text: '서버와 통신하는 데 문제가 생겼어. 잠시 후 다시 시도해 줘!'
+                  }
+                ])
+              } finally {
+                setIsLoading(false)
+
+              }
             }
           }}
+          disabled={isLoading}
         >
           전송
         </button>
