@@ -4,15 +4,17 @@ import { useState, useRef, useEffect } from 'react'
 function App() {
   const [message, setMessage] = useState('')
   const [messages, setMessages] = useState<
-    { role: 'user' | 'assistant'; text: string }[]>([])
+    { role: 'user' | 'assistant'; text: string; isNew: boolean }[]>([])
   // messages 배열에 role과 text를 가진 객체들이 들어감
 
   const [conversationId, setConversationId] = useState<string | null>(
     localStorage.getItem('conversationId')
   )
 
+  // 새 메지시에 따라 자동 스크롤 되기 위함
   const chatMessagesRef = useRef<HTMLElement | null>(null)
 
+  // 챗봇이 메시지 작성중임을 표시하기 위함
   const [isLoading, setIsLoading] = useState(false)
 
   // messages가 바뀔때마다 컨텐츠 최대 높이만큼 스크롤
@@ -49,7 +51,8 @@ function App() {
         setMessages(
           data.map(record => ({
             role: record.role,
-            text: record.content
+            text: record.content,
+            isNew: false
           }))
         )
 
@@ -85,7 +88,8 @@ function App() {
             {/* user 채팅인지 assistant 채팅인지에 따라 구별하여 출력 */}
             {messages.map((msg, index) => (
               <div
-                className={`message ${msg.role === 'user' ? 'user-message' : ''}`} /* msg.role === 'user'가 참이면 user-message를 적용 */
+                /* msg.role === 'user'가 참이면 user-message를 적용 */
+                className={`message ${msg.role === 'user' ? 'user-message' : ''} ${msg.isNew ? 'new-message' : ''}`}
                 key={index}
               >
                 {msg.text}
@@ -111,12 +115,12 @@ function App() {
 
                   setMessages([
                     ...messages,
-                    { role: 'user', text: currentMessage }
+                    { role: 'user', text: currentMessage, isNew: true }
                   ])
 
                   setMessage('')
 
-                  // fastapi에 요청을 보냄
+                  // 1. fastapi에 요청을 보냄
                   setIsLoading(true)
 
                   try {
@@ -131,7 +135,7 @@ function App() {
                       })
                     })
 
-                    // fastapi가 보내준 응답을 받음
+                    // 2. fastapi가 보내준 응답을 받음
                     if (!response.ok) {
                       throw new Error('서버 응답 오류')
                     }
@@ -144,7 +148,7 @@ function App() {
 
                     setMessages(prevMessages => [
                       ...prevMessages,
-                      { role: 'assistant', text: data.answer }
+                      { role: 'assistant', text: data.answer , isNew: true }
                     ])
 
                   } catch (error) {
@@ -154,7 +158,8 @@ function App() {
                       ...prevMessages,
                       {
                         role: 'assistant',
-                        text: '서버와 통신하는 데 문제가 생겼어. 잠시 후 다시 시도해 줘!'
+                        text: '서버와 통신하는 데 문제가 생겼어. 잠시 후 다시 시도해 줘!',
+                        isNew: true
                       }
                     ])
                   } finally {
@@ -169,7 +174,7 @@ function App() {
             </button>
           </footer>
         </div>
-        
+
       </div>
 
     </main>

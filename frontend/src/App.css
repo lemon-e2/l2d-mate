@@ -4,13 +4,16 @@ margin: 요소 바깥쪽의 간격 */
 
 .chat-container {
   width: 100%;
-  height: 100vh; /* 높이를 화면 전체 100% 크기로 고정 */
-
-  display: flex; /* display: flex의 기본 방향이 row */
-  flex-direction: column;
+  /* 높이를 화면 전체 100% 크기로 고정 */
+  height: 100vh;
   
-  justify-content: flex-start; /* 기본값 */
-  align-items: stretch; /* 기본값 */
+  display: flex;
+  /* display: flex의 기본 방향이 row */
+  flex-direction: column;
+  /* 기본값 */
+  justify-content: flex-start;
+  /* 기본값 */
+  align-items: stretch;
 }
 
 .chat-header {
@@ -24,9 +27,16 @@ margin: 요소 바깥쪽의 간격 */
 }
 
 .character-area {
-  background-color: #e8f5e9;
-  flex: 1;
+  background-color: #EAF5FC;
+  flex: 0.8;
   padding: 30px;
+  margin: 16px 8px 16px 16px;
+  border-radius: 16px;
+  border: 1px solid #D5E8F5;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 
 .chat-area {
@@ -34,12 +44,19 @@ margin: 요소 바깥쪽의 간격 */
   flex-direction: column;
   flex: 1;
   min-width: 0;
+  border: 1px solid #D5E8F5;
+  border-radius: 16px;
+  margin: 16px;
+  /* 부모의 둥근 모서리에 맞춰 자식의 배경도 자르기 */
+  overflow: hidden;
 }
 
 .chat-messages {
-  background-color: #fff3e0;
-  flex: 1; /* 부모 컨테이너에서 다른 요소들이 차지하고 남은 공간을 이 영역이 채우도록 하는 속성 */
-  overflow-y: auto; /* 정해진 영역을 넘는 내용은 스크롤로 보여줌 */
+  background-color: #FFF9FC;
+  /* 부모 컨테이너에서 다른 요소들이 차지하고 남은 공간을 이 영역이 채우도록 하는 속성 */
+  flex: 1;
+  /* 정해진 영역을 넘는 내용은 스크롤로 보여줌 */
+  overflow-y: auto;
   min-height: 0;
 
   display: flex;
@@ -50,37 +67,66 @@ margin: 요소 바깥쪽의 간격 */
 
 .message {
   padding: 10px 14px;
-  background-color: white;
+  background-color: #F8DCE8;
   border-radius: 12px;
 
   width: fit-content;
   max-width: 70%;
+  /* 부모의 Flexbox 배치 방향과 별개로 특정 자식 하나의 정렬 위치를 지정 */
+  align-self: flex-start;
+  /* 가로이동, 세로이동, 흐림정도, 색상과투명도 */
+  box-shadow: 0 2px 6px rgba(100, 120, 150, 0.1);
+}
 
-  align-self: flex-start; /* 부모의 Flexbox 배치 방향과 별개로 특정 자식 하나의 정렬 위치를 지정 */
+/* 새로고침했을때 기존 메시지들은 메시지가 떠오르는 효과를 주지 위한 분기 */
+.new-message {
+  animation: message-appear 0.3s ease;
+}
+
+/* 직접 누르지 않아도 새로 추가되는 순간 알아서 나타나야 해서 :active 보다 @keyframes가 적합 */
+@keyframes message-appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  } 
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .user-message {
-  background-color: #d9efff;
-  margin-left: auto; /* 왼쪽 여백을 자동으로 늘려서 요소를 오른쪽으로 밀어내는 역할 */
-  width: fit-content; /* 내용물 크기에 맞춰 너비를 정함 */
+  background-color: #D9EFFF;
+  /* 왼쪽 여백을 자동으로 늘려서 요소를 오른쪽으로 밀어냄 */
+  margin-left: auto;
+  /* 내용물 크기에 맞춰 너비 정함 */
+  width: fit-content;
 }
 
 .chat-input-area {
-  background-color: #fce4ec;
-  flex-shrink: 0; /* 공간이 부족해도 이 영역의 크기를 유지 */
-  display: flex; 
+  background-color: #F8DCE8;
+  /* 공간이 부족해도 이 영역의 크기를 유지 */
+  flex-shrink: 0;
+  display: flex;
   gap: 10px;
   padding: 12px 16px;
   box-sizing: border-box;
+  border-top: 1px solid #D5E8F5;
 }
 
 /* chat-input-area 안에 있는 모든 input에 대해서 설정 */
 .chat-input-area input {
   padding: 12px;
-  box-sizing: border-box; /* padding을 포함해서 전체 너비를 계산 */
+  /* padding을 포함해서 전체 너비를 계산 */
+  box-sizing: border-box;
   flex: 1;
   border: 1px solid #dcdce3;
   border-radius: 8px;
+}
+
+.chat-input-area input:focus {
+  outline: none;
+  border-color: #9CCFF0;
 }
 
 .chat-input-area button {
@@ -90,8 +136,15 @@ margin: 요소 바깥쪽의 간격 */
   cursor: pointer;
   background: #d9efff;
   color: #34495e;
+
+  /* hover나 active등 속성의 값이 바뀔 때 그 변화를 부드럽게 이어줌 */
+  transition: transform 0.1s ease, background-color 0.2s ease;
 }
 
 .chat-input-area button:hover {
   background-color: #bde3fa;
+}
+
+.chat-input-area button:active {
+  transform: scale(0.97);
 }
