@@ -67,105 +67,111 @@ function App() {
         <h1>l2d-mate</h1>
       </header>
 
-      <section className="character-area">
-        캐릭터가 표시될 영역
-      </section>
+      <div className="main-content">
+        <section className="character-area">
+          캐릭터가 표시될 영역
+        </section>
 
-      <section className="chat-messages" ref={chatMessagesRef}>
-        <div className="message user-message">
-          안녕! 반가워 🦈
-        </div>
+        <div className="chat-area">
+          <section className="chat-messages" ref={chatMessagesRef}>
+            <div className="message user-message">
+              안녕! 반가워 🦈
+            </div>
 
-        <div className="message">
-          오늘은 뭘 해볼까?
-        </div>
+            <div className="message">
+              오늘은 뭘 해볼까?
+            </div>
 
-        {/* user 채팅인지 assistant 채팅인지에 따라 구별하여 출력 */}
-        {messages.map((msg, index) => (
-        <div
-          className={`message ${msg.role === 'user' ? 'user-message' : ''}`} /* msg.role === 'user'가 참이면 user-message를 적용 */
-          key={index}
-        >
-          {msg.text}
-        </div>
-        ))}
+            {/* user 채팅인지 assistant 채팅인지에 따라 구별하여 출력 */}
+            {messages.map((msg, index) => (
+              <div
+                className={`message ${msg.role === 'user' ? 'user-message' : ''}`} /* msg.role === 'user'가 참이면 user-message를 적용 */
+                key={index}
+              >
+                {msg.text}
+              </div>
+            ))}
 
-        {isLoading && (
-          <div>답변 작성 중...</div>
-        )}
-      </section>
+            {isLoading && (
+              <div>답변 작성 중...</div>
+            )}
+          </section>
 
-      <footer className="chat-input-area">
-        <input
-          type="text"
-          placeholder="메시지를 입력하세요..."
-          value={message}
-          onChange={(event) => setMessage(event.target.value)} /* onChange에 등록한 함수는 입력값이 변경되는 이벤트가 발생할 때 실행 */
-        />
-        <button
-          onClick={async () => {
-            if (message.trim() !== '') {
-              const currentMessage = message.trim()
+          <footer className="chat-input-area">
+            <input
+              type="text"
+              placeholder="메시지를 입력하세요..."
+              value={message}
+              onChange={(event) => setMessage(event.target.value)} /* onChange에 등록한 함수는 입력값이 변경되는 이벤트가 발생할 때 실행 */
+            />
+            <button
+              onClick={async () => {
+                if (message.trim() !== '') {
+                  const currentMessage = message.trim()
 
-              setMessages([
-                ...messages,
-                { role: 'user', text: currentMessage }
-              ])
+                  setMessages([
+                    ...messages,
+                    { role: 'user', text: currentMessage }
+                  ])
 
-              setMessage('')
+                  setMessage('')
 
-              // fastapi에 요청을 보냄
-              setIsLoading(true)
+                  // fastapi에 요청을 보냄
+                  setIsLoading(true)
 
-              try {
-                const response = await fetch('http://localhost:8000/chat', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json'
-                  },
-                  body: JSON.stringify({
-                    message: currentMessage,
-                    conversation_id: conversationId
-                  })
-                })
+                  try {
+                    const response = await fetch('http://localhost:8000/chat', {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json'
+                      },
+                      body: JSON.stringify({
+                        message: currentMessage,
+                        conversation_id: conversationId
+                      })
+                    })
 
-                // fastapi가 보내준 응답을 받음
-                if (!response.ok) {
-                  throw new Error('서버 응답 오류')
-                }
-                const data = await response.json()
-                console.log(data)
+                    // fastapi가 보내준 응답을 받음
+                    if (!response.ok) {
+                      throw new Error('서버 응답 오류')
+                    }
+                    const data = await response.json()
+                    console.log(data)
 
-                setConversationId(data.conversation_id)
-                // React의 상태 업데이트는 다음 렌더링에 반영되기 때문에, 바로 다음 줄에서 conversationId를 읽으면 이전 값일 수 있음
-                localStorage.setItem('conversationId', data.conversation_id)
+                    setConversationId(data.conversation_id)
+                    // React의 상태 업데이트는 다음 렌더링에 반영되기 때문에, 바로 다음 줄에서 conversationId를 읽으면 이전 값일 수 있음
+                    localStorage.setItem('conversationId', data.conversation_id)
 
-                setMessages(prevMessages => [
-                  ...prevMessages,
-                  { role: 'assistant', text: data.answer }
-                ])
+                    setMessages(prevMessages => [
+                      ...prevMessages,
+                      { role: 'assistant', text: data.answer }
+                    ])
 
-              } catch (error) {
-                console.error(error)
+                  } catch (error) {
+                    console.error(error)
 
-                setMessages(prevMessages => [
-                  ...prevMessages,
-                  {
-                    role: 'assistant',
-                    text: '서버와 통신하는 데 문제가 생겼어. 잠시 후 다시 시도해 줘!'
+                    setMessages(prevMessages => [
+                      ...prevMessages,
+                      {
+                        role: 'assistant',
+                        text: '서버와 통신하는 데 문제가 생겼어. 잠시 후 다시 시도해 줘!'
+                      }
+                    ])
+                  } finally {
+                    setIsLoading(false)
+
                   }
-                ])
-              } finally {
-                setIsLoading(false)
+                }
+              }}
+              disabled={isLoading}
+            >
+              전송
+            </button>
+          </footer>
+        </div>
+        
+      </div>
 
-              }
-            }
-          }}
-          disabled={isLoading}
-        >
-          전송
-        </button>
-      </footer>
     </main>
   )
 }
