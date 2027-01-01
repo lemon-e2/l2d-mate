@@ -6,11 +6,17 @@ from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
+from fastapi.middleware.cors import CORSMiddleware
+
 import uuid
 
 from settings import settings
 from database import SessionLocal
-from models import Conversation as ConversationModel
+# Python에서는 같은 프로젝트 안의 모듈을 import할 때 파일 경로가 아니라 모듈 이름을 사용
+from models import (
+    Conversation as ConversationModel,
+    Message as MessageModel
+)
 
 SYSTEM_PROMPT = """
 너는 귀여운 Live2D 애니메이션 캐릭터야.
@@ -38,11 +44,23 @@ class ChatResponse(BaseModel):
     answer: str
     conversation_id: str
 
+class ChatRecord(BaseModel):
+    role: str
+    content: str
+
 # -------------------------
 # FastAPI & Gemini
 # -------------------------
 
 app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 client = genai.Client(
     api_key=settings.GEMINI_API_KEY
@@ -136,6 +154,19 @@ def chat(request: ChatRequest):
             else:
                 conversation_to_save.gemini_response_id = response.id
 
+            session.add_all([
+                MessageModel(
+                    conversation_id=conversation_id,
+                    role="user",
+                    content=request.message
+                ),
+                MessageModel(
+                    conversation_id=conversation_id,
+                    role="assistant",
+                    content=response.output_text
+                )
+            ])
+
             session.commit()
 
     except SQLAlchemyError as e:
@@ -150,3 +181,21 @@ def chat(request: ChatRequest):
         answer=response.output_text,
         conversation_id=conversation_id
     )
+
+@app.get("/conversations/{conversation_id}/messages",
+         response_model=list[ChatRecord])
+def get_chat_records(conversation_id: str):
+    with SessionLocal() as session:
+        records = session.scalars(
+            select(MessageModel).where(
+                MessageModel.conversation_id == conversation_id
+            ).order_by(MessageModel.id.asc())
+        ).all()
+
+        return [
+            ChatRecord(
+                role=record.role,
+                content=record.content
+            )
+            for record in records
+        ]

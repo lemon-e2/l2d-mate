@@ -23,6 +23,44 @@ function App() {
     })
   }, [messages])
 
+  // 기존 채팅 기록을 화면에 표시
+  useEffect(() => {
+    console.log('conversationId:', conversationId)
+
+    if (conversationId === null) {
+      return
+    }
+
+    async function loadMessages() {
+      try {
+        const response = await fetch(
+          `http://localhost:8000/conversations/${conversationId}/messages`
+        )
+
+        if (!response.ok) {
+          throw new Error('채팅 기록 조회 실패')
+        }
+
+        const data: {
+          role: 'user' | 'assistant'
+          content: string
+        }[] = await response.json()
+
+        setMessages(
+          data.map(record => ({
+            role: record.role,
+            text: record.content
+          }))
+        )
+
+      } catch (error) {
+        console.error(error)
+      }
+    }
+
+    loadMessages()
+  }, [conversationId])
+
   return (
     <main className="chat-container">
       <header className="chat-header">
