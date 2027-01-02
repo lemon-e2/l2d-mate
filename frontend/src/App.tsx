@@ -17,6 +17,9 @@ function App() {
   // 챗봇이 메시지 작성중임을 표시하기 위함
   const [isLoading, setIsLoading] = useState(false)
 
+  // 텍스트가 길어짐에 따라 텍스트칸 높이가 자동으로 조절되기 위함
+  const chatInputRef = useRef<HTMLTextAreaElement | null>(null)
+
   // messages가 바뀔때마다 컨텐츠 최대 높이만큼 스크롤
   useEffect(() => {
     chatMessagesRef.current?.scrollTo({
@@ -64,6 +67,67 @@ function App() {
     loadMessages()
   }, [conversationId])
 
+  // 메시지 전송 함수
+  const sendMessage = async () => {
+    if (message.trim() !== '') {
+      const currentMessage = message.trim()
+
+      setMessages([
+        ...messages,
+        { role: 'user', text: currentMessage, isNew: true }
+      ])
+
+      setMessage('')
+
+      // 1. fastapi에 요청을 보냄 
+      setIsLoading(true)
+
+      try {
+        const response = await fetch('http://localhost:8000/chat', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            message: currentMessage,
+            conversation_id: conversationId
+          })
+        })
+
+        // 2. fastapi가 보내준 응답을 받음
+        if (!response.ok) {
+          throw new Error('서버 응답 오류')
+        }
+        const data = await response.json()
+        console.log(data)
+
+        setConversationId(data.conversation_id)
+        // React의 상태 업데이트는 다음 렌더링에 반영되기 때문에, 바로 다음 줄에서 conversationId를 읽으면 이전 값일 수 있음
+        localStorage.setItem('conversationId', data.conversation_id)
+
+        setMessages(prevMessages => [
+          ...prevMessages,
+          { role: 'assistant', text: data.answer, isNew: true }
+        ])
+
+      } catch (error) {
+        console.error(error)
+
+        setMessages(prevMessages => [
+          ...prevMessages,
+          {
+            role: 'assistant',
+            text: '서버와 통신하는 데 문제가 생겼어. 잠시 후 다시 시도해 줘!',
+            isNew: true
+          }
+        ])
+      } finally {
+        setIsLoading(false)
+
+      }
+    }
+  }
+
   return (
     <main className="chat-container">
       <header className="chat-header">
@@ -102,73 +166,31 @@ function App() {
           </section>
 
           <footer className="chat-input-area">
-            <input
-              type="text"
+            <textarea
               placeholder="메시지를 입력하세요..."
               value={message}
-              onChange={(event) => setMessage(event.target.value)} /* onChange에 등록한 함수는 입력값이 변경되는 이벤트가 발생할 때 실행 */
-            />
-            <button
-              onClick={async () => {
-                if (message.trim() !== '') {
-                  const currentMessage = message.trim()
+              onChange={(event) => {
+                setMessage(event.target.value)
+              
+                const textarea = chatInputRef.current
 
-                  setMessages([
-                    ...messages,
-                    { role: 'user', text: currentMessage, isNew: true }
-                  ])
-
-                  setMessage('')
-
-                  // 1. fastapi에 요청을 보냄
-                  setIsLoading(true)
-
-                  try {
-                    const response = await fetch('http://localhost:8000/chat', {
-                      method: 'POST',
-                      headers: {
-                        'Content-Type': 'application/json'
-                      },
-                      body: JSON.stringify({
-                        message: currentMessage,
-                        conversation_id: conversationId
-                      })
-                    })
-
-                    // 2. fastapi가 보내준 응답을 받음
-                    if (!response.ok) {
-                      throw new Error('서버 응답 오류')
-                    }
-                    const data = await response.json()
-                    console.log(data)
-
-                    setConversationId(data.conversation_id)
-                    // React의 상태 업데이트는 다음 렌더링에 반영되기 때문에, 바로 다음 줄에서 conversationId를 읽으면 이전 값일 수 있음
-                    localStorage.setItem('conversationId', data.conversation_id)
-
-                    setMessages(prevMessages => [
-                      ...prevMessages,
-                      { role: 'assistant', text: data.answer , isNew: true }
-                    ])
-
-                  } catch (error) {
-                    console.error(error)
-
-                    setMessages(prevMessages => [
-                      ...prevMessages,
-                      {
-                        role: 'assistant',
-                        text: '서버와 통신하는 데 문제가 생겼어. 잠시 후 다시 시도해 줘!',
-                        isNew: true
-                      }
-                    ])
-                  } finally {
-                    setIsLoading(false)
-
-                  }
+                if (textarea) {
+                  textarea.style.height = 'auto'
+                  textarea.style.height = `${textarea.scrollHeight}px`
                 }
               }}
-              disabled={isLoading}
+              onKeyDown={(event) =>  {
+                if (event.key === 'Enter' && !event.shiftKey) {
+                  // enter만 눌렀을때는 줄바꿈이 아니라 전송만 되게
+                  event.preventDefault()
+                  sendMessage()
+                }
+              }}
+              ref={chatInputRef}
+            />
+            <button
+              onClick={sendMessage}
+              disabled={isLoading || message.trim() === ''}
             >
               전송
             </button>

@@ -115,13 +115,18 @@ margin: 요소 바깥쪽의 간격 */
 }
 
 /* chat-input-area 안에 있는 모든 input에 대해서 설정 */
-.chat-input-area input {
+.chat-input-area textarea {
   padding: 12px;
   /* padding을 포함해서 전체 너비를 계산 */
   box-sizing: border-box;
   flex: 1;
   border: 1px solid #dcdce3;
   border-radius: 8px;
+
+  min-height: 44px;
+  resize: none;
+  max-height: 150px;
+  overflow-y: auto;
 }
 
 .chat-input-area input:focus {
@@ -141,10 +146,16 @@ margin: 요소 바깥쪽의 간격 */
   transition: transform 0.1s ease, background-color 0.2s ease;
 }
 
-.chat-input-area button:hover {
+/* 비활성화 상태가 아닌 버튼만 */
+.chat-input-area button:hover:not(:disabled) {
   background-color: #bde3fa;
 }
 
 .chat-input-area button:active {
   transform: scale(0.97);
+}
+
+.chat-input-area button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
